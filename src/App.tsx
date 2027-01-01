@@ -1,22 +1,19 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { Link, Route, Routes, useNavigate } from 'react-router-dom'
 import { AuthProvider, useAuth } from './auth/AuthContext'
 import { firebaseConfigError } from './lib/firebase'
+import { PrefsProvider, usePrefs } from './prefs/PrefsContext'
 import Login from './pages/Login'
 import Signup from './pages/Signup'
 import Studio from './pages/Studio'
 import './theme.css'
 
-function ThemeInit() {
-  const [theme, setTheme] = useState(() => localStorage.getItem('theme') || 'dark')
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0a0a0f' : '#f4f2ec')
-    localStorage.setItem('theme', theme)
-  }, [theme])
+function ThemeToggle() {
+  const { prefs, updatePrefs } = usePrefs()
+  const dark = prefs.theme === 'dark'
   return (
-    <button className="btn btn-ghost btn-sm" onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))} title="Toggle theme">
-      {theme === 'dark' ? '☀️ Light' : '🌙 Dark'}
+    <button className="btn btn-ghost btn-sm" onClick={() => updatePrefs({ theme: dark ? 'light' : 'dark' })} title="Toggle theme">
+      {dark ? '☀️ Light' : '🌙 Dark'}
     </button>
   )
 }
@@ -28,12 +25,12 @@ function Nav() {
     <div className="wrap">
       <div className="topbar">
         <div className="logo">🎙️</div>
-        <div>
+        <div className="brand">
           <h1>Voice Studio — AI Text to Audio</h1>
           <div className="sub">Fish S2.1 · Batch · {user ? user.email : 'not signed in'}</div>
         </div>
-        <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
-          <ThemeInit />
+        <div className="navactions">
+          <ThemeToggle />
           {user ? (
             <button className="btn btn-ghost btn-sm" onClick={async () => { await logout(); nav('/login') }}>Logout</button>
           ) : (
@@ -73,12 +70,14 @@ export default function App() {
   }
   return (
     <AuthProvider>
-      <Nav />
-      <Routes>
-        <Route path="/login" element={<Login />} />
-        <Route path="/signup" element={<Signup />} />
-        <Route path="/" element={<Guard><Studio /></Guard>} />
-      </Routes>
+      <PrefsProvider>
+        <Nav />
+        <Routes>
+          <Route path="/login" element={<Login />} />
+          <Route path="/signup" element={<Signup />} />
+          <Route path="/" element={<Guard><Studio /></Guard>} />
+        </Routes>
+      </PrefsProvider>
     </AuthProvider>
   )
 }

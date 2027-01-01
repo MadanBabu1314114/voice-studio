@@ -9,6 +9,7 @@ import {
 } from 'firebase/auth'
 import { ref, set } from 'firebase/database'
 import { auth, db, firebaseConfigError } from '../lib/firebase'
+import { DEFAULT_PREFS } from '../lib/prefs'
 
 type AuthCtx = {
   user: User | null
@@ -16,6 +17,7 @@ type AuthCtx = {
   signup: (email: string, pass: string, name: string) => Promise<void>
   login: (email: string, pass: string) => Promise<void>
   logout: () => Promise<void>
+  updateName: (name: string) => Promise<void>
 }
 
 const Ctx = createContext<AuthCtx>(null as unknown as AuthCtx)
@@ -44,8 +46,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       email,
       displayName: name || '',
       createdAt: new Date().toISOString(),
-      theme: 'dark',
     })
+    await set(ref(db, `users/${cred.user.uid}/prefs`), DEFAULT_PREFS)
+  }
+  const updateName: AuthCtx['updateName'] = async (name) => {
+    if (!auth || !db || !auth.currentUser) throw new Error('Not signed in')
+    const clean = name.trim()
+    await updateProfile(auth.currentUser, { displayName: clean })
+    await set(ref(db, `users/${auth.currentUser.uid}/profile/displayName`), clean)
   }
   const login: AuthCtx['login'] = async (email, pass) => {
     if (!auth) throw new Error(firebaseConfigError || 'Firebase not configured')
@@ -56,5 +64,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return signOut(auth)
   }
 
-  return <Ctx.Provider value={{ user, loading, signup, login, logout }}>{children}</Ctx.Provider>
+  return <Ctx.Provider value={{ user, loading, signup, login, logout, updateName }}>{children}</Ctx.Provider>
+
 }
